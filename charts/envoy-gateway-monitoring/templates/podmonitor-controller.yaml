@@ -1,0 +1,26 @@
+{{- if .Values.podMonitor.controller.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Values.SERVICE_NAME }}-controller
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "egm.metadataLabels" (dict "root" $ "extra" .Values.podMonitor.labels) | nindent 4 }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ include "egm.targetNamespace" . }}
+  selector:
+    matchLabels:
+      control-plane: envoy-gateway
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: {{ .Values.podMonitor.controller.interval }}
+      scrapeTimeout: {{ .Values.podMonitor.controller.scrapeTimeout }}
+      relabelings:
+        # Fixed job name, independent of how the Prometheus implementation names PodMonitor jobs
+        - action: replace
+          targetLabel: job
+          replacement: envoy-gateway-controller
+{{- end }}

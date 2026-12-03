@@ -164,6 +164,7 @@ The xDS metric's `status` label values must be confirmed against Envoy Gateway v
 - [Error-rate alerts on low-traffic routes] → A single 5xx on a route with very few requests can exceed 5%. This is accepted to match the Ingress alerts. Thresholds are configurable.
 - [Upstream statistics miss Envoy-generated replies] → For example, the 404 for an unmatched route never reaches a cluster. Documented. Downstream panels in the Proxy dashboard still show them.
 - [Several installs in one Grafana with long namespace names] → Uids truncated to 40 characters could collide if two namespaces share a 40-character prefix. Accepted as unlikely.
+- [Release namespace of 25 or more characters] → The truncation cuts inside the common `envoy-gateway-` prefix, so the three dashboards of one install get the same uid and overwrite each other. Accepted; the documentation asks for a namespace shorter than 25 characters.
 
 ## Migration Plan
 
