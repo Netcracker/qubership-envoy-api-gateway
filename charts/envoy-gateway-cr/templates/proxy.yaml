@@ -33,6 +33,10 @@ spec:
       envoyDeployment:
         replicas: {{ .Values.gatewayClasses.internal.envoyDeployment.replicas }}
       {{- end }}
+        {{- with .Values.gatewayClasses.internal.envoyDeployment.priorityClassName }}
+        pod:
+          priorityClassName: {{ . | quote }}
+        {{- end }}
         patch:
           type: StrategicMerge
           value:
@@ -210,8 +214,11 @@ spec:
                     {{- end }}
                     {{- end }}
                     {{- end }}
-        {{- if or (.Values.gatewayClasses.external.envoyDeployment.tolerations) (.Values.gatewayClasses.external.envoyDeployment.nodeSelector) }}
+        {{- if or .Values.gatewayClasses.external.envoyDeployment.tolerations .Values.gatewayClasses.external.envoyDeployment.nodeSelector .Values.gatewayClasses.external.envoyDeployment.priorityClassName }}
         pod:
+          {{- with .Values.gatewayClasses.external.envoyDeployment.priorityClassName }}
+          priorityClassName: {{ . | quote }}
+          {{- end }}
           {{- with .Values.gatewayClasses.external.envoyDeployment.tolerations }}
           tolerations:
             {{- toYaml . | nindent 12 }}
