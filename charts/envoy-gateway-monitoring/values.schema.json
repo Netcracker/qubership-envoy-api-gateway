@@ -1,0 +1,183 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "$defs": {
+        "duration": {
+            "type": "string",
+            "description": "Prometheus duration, e.g. 30s, 1m, 1h30m",
+            "pattern": "^(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?$",
+            "minLength": 2
+        },
+        "labels": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "string"
+            }
+        },
+        "severity": {
+            "type": "string",
+            "description": "Value of the alert `severity` label",
+            "minLength": 1
+        },
+        "thresholdAlert": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "enabled", "threshold", "for", "severity" ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Render this alert"
+                },
+                "threshold": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Alert fires when the expression is above this value"
+                },
+                "for": {
+                    "$ref": "#/$defs/duration",
+                    "description": "How long the condition must hold before the alert fires"
+                },
+                "severity": {
+                    "$ref": "#/$defs/severity"
+                }
+            }
+        },
+        "plainAlert": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "enabled", "for", "severity" ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Render this alert"
+                },
+                "for": {
+                    "$ref": "#/$defs/duration",
+                    "description": "How long the condition must hold before the alert fires"
+                },
+                "severity": {
+                    "$ref": "#/$defs/severity"
+                }
+            }
+        }
+    },
+    "properties": {
+        "SERVICE_NAME": {
+            "type": "string",
+            "description": "Service name used in resource labels"
+        },
+        "MANAGED_BY": {
+            "type": "string",
+            "description": "Value for the app.kubernetes.io/managed-by label"
+        },
+        "APPLICATION_NAME": {
+            "type": "string",
+            "description": "Application name applied as app.kubernetes.io/part-of label on all resources"
+        },
+        "targetNamespace": {
+            "type": "string",
+            "description": "Namespace where Envoy Gateway runs; empty means the release namespace"
+        },
+        "podMonitor": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "proxy": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "PodMonitor for the Envoy proxies",
+                    "properties": {
+                        "enabled": {
+                            "type": "boolean"
+                        },
+                        "interval": {
+                            "$ref": "#/$defs/duration"
+                        },
+                        "scrapeTimeout": {
+                            "$ref": "#/$defs/duration"
+                        },
+                        "metricRelabelings": {
+                            "type": "array",
+                            "description": "PodMonitor endpoint metricRelabelings",
+                            "items": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "controller": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "PodMonitor for the Envoy Gateway controller",
+                    "properties": {
+                        "enabled": {
+                            "type": "boolean"
+                        },
+                        "interval": {
+                            "$ref": "#/$defs/duration"
+                        },
+                        "scrapeTimeout": {
+                            "$ref": "#/$defs/duration"
+                        }
+                    }
+                },
+                "labels": {
+                    "$ref": "#/$defs/labels",
+                    "description": "Additional labels for both PodMonitors"
+                }
+            }
+        },
+        "grafanaDashboards": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "labels": {
+                    "$ref": "#/$defs/labels",
+                    "description": "Additional labels for the GrafanaDashboard objects"
+                }
+            }
+        },
+        "prometheusRule": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "labels": {
+                    "$ref": "#/$defs/labels",
+                    "description": "Additional labels for the PrometheusRule"
+                },
+                "alerts": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "http4xx": {
+                            "$ref": "#/$defs/thresholdAlert",
+                            "description": "Per-route upstream 4xx share, percent"
+                        },
+                        "http5xx": {
+                            "$ref": "#/$defs/thresholdAlert",
+                            "description": "Per-route upstream 5xx share, percent"
+                        },
+                        "latency": {
+                            "$ref": "#/$defs/thresholdAlert",
+                            "description": "Per-route p99 upstream request time, milliseconds"
+                        },
+                        "controllerDown": {
+                            "$ref": "#/$defs/plainAlert",
+                            "description": "No Envoy Gateway controller target is up"
+                        },
+                        "xdsFailures": {
+                            "$ref": "#/$defs/plainAlert",
+                            "description": "Failed xDS snapshot updates reported by the controller"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

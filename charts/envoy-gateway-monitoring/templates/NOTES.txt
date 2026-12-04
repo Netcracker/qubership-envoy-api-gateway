@@ -1,0 +1,12 @@
+Thank you for installing Envoy Gateway Monitoring!
+
+Your release is named: {{ .Release.Name }}.
+
+Your release is in namespace: {{ .Release.Namespace }}.
+
+Envoy Gateway pods are scraped in namespace: {{ include "egm.targetNamespace" . }}.
+
+To learn more about the release, try:
+
+  $ helm status {{ .Release.Name }} -n {{ .Release.Namespace }}
+  $ helm get all {{ .Release.Name }} -n {{ .Release.Namespace }}
