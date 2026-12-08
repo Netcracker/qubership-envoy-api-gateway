@@ -10,20 +10,12 @@ metadata:
     app.kubernetes.io/component: pre-upgrade
 rules:
 - apiGroups:
-    - "apps"
-  resources:
-    - deployments
-    - deployments/scale
-  verbs:
-    - "*"
-- apiGroups:
     - gateway.envoyproxy.io
   resources:
     - clienttrafficpolicies
   verbs:
     - get
     - list
-    - watch
     - delete
 - apiGroups:
     - gateway.networking.k8s.io
@@ -32,5 +24,4 @@ rules:
   verbs:
     - get
     - list
-    - watch
     - delete
