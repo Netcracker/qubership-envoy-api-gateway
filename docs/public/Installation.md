@@ -58,7 +58,7 @@ helm install envoy-gateway-cr . -n gateway-system
 
 ### `envoy-gateway` Chart Values
 
-The `envoy-gateway` values are specified in the below table.
+The `envoy-gateway` values are specified in the below table. The chart wraps the community `gateway-helm` chart, so all keys in this table must be nested under the top-level `gateway-helm` key, e.g. `deployment.priorityClassName` is set as `gateway-helm.deployment.priorityClassName`.
 
 | Key | Type | Default | Description |
 | ----- | ------ | --------- | ------------- |
@@ -194,6 +194,7 @@ gatewayClasses:
         seccompProfile:
           type: RuntimeDefault
       tmpSizeLimit: 100Mi
+      priorityClassName: ""
     envoyService:
       type: ClusterIP
       name: ""
@@ -223,6 +224,9 @@ gatewayClasses:
         seccompProfile:
           type: RuntimeDefault
       tmpSizeLimit: 100Mi
+      tolerations: []
+      nodeSelector: {}
+      priorityClassName: ""
     envoyService:
       type: LoadBalancer
       name: ""
@@ -635,6 +639,30 @@ gatewayClasses:
 ```
 
 On Kubernetes (i.e. `PAAS_PLATFORM=KUBERNETES`), the Envoy Gateway controller pod additionally sets `runAsUser: 1000` and `runAsGroup: 1000`.
+
+## Pod Priority
+
+A [PriorityClass](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/) can be assigned to the control plane and data plane pods. By default, no priority class is set and the cluster default priority is used. The referenced PriorityClass must exist in the cluster before installation.
+
+Control plane (Envoy Gateway controller), `envoy-gateway` chart:
+
+```yaml
+gateway-helm:
+  deployment:
+    priorityClassName: system-cluster-critical
+```
+
+Data plane (Envoy proxy pods), `envoy-gateway-cr` chart, set separately for each GatewayClass:
+
+```yaml
+gatewayClasses:
+  internal:
+    envoyDeployment:
+      priorityClassName: system-cluster-critical
+  external:
+    envoyDeployment:
+      priorityClassName: system-cluster-critical
+```
 
 ## Upgrade
 

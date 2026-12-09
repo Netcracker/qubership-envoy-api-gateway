@@ -140,6 +140,10 @@
                                 "tmpSizeLimit": {
                                     "type": "string",
                                     "description": "Size limit for the /tmp emptyDir volume (e.g. 100Mi)"
+                                },
+                                "priorityClassName": {
+                                    "type": "string",
+                                    "description": "PriorityClass name for envoy proxy pods; empty uses the cluster default priority"
                                 }
                             }
                         },
@@ -229,6 +233,10 @@
                                 "nodeSelector": {
                                     "type": "object",
                                     "description": "Node selector for envoy proxy pods"
+                                },
+                                "priorityClassName": {
+                                    "type": "string",
+                                    "description": "PriorityClass name for envoy proxy pods; empty uses the cluster default priority"
                                 }
                             }
                         },
