@@ -13,7 +13,7 @@ The installation prerequisites are listed below.
 
 ## Charts Structure
 
-The current Helm Chart consists of three separate charts. The first one is a community Envoy Gateway, that manages only Envoy Gateway controller. The second chart is a set of custom resources: `EnvoyProxies`, `GatewayClasses`, `Gateways`, and so on. The third, optional chart delivers monitoring for Envoy Gateway: `PodMonitors`, `GrafanaDashboards` and a `PrometheusRule` (see [Monitoring](#monitoring)). The folder structure is as follows:
+The current Helm Chart consists of three separate charts. The first one is a community Envoy Gateway, that manages only Envoy Gateway controller. The second chart is a set of custom resources: `EnvoyProxies`, `GatewayClasses`, `Gateways`, and so on. The third chart delivers monitoring for Envoy Gateway: `PodMonitors`, `GrafanaDashboards` and a `PrometheusRule` (see [Monitoring](#monitoring)). The folder structure is as follows:
 
 ```shell
 charts/
@@ -59,7 +59,7 @@ helm install envoy-gateway . -n gateway-system
 helm install envoy-gateway-cr . -n gateway-system
 ```
 
-6. Optionally, install monitoring. Check the [Monitoring Prerequisites](#monitoring-prerequisites), navigate in `envoy-gateway-monitoring` directory and change the configuration in `values.yaml` as it is needed. Full values options list is described in [Monitoring Values](#envoy-gateway-monitoring-chart-values) section.
+6. Install monitoring. Check the [Monitoring Prerequisites](#monitoring-prerequisites), navigate in `envoy-gateway-monitoring` directory and change the configuration in `values.yaml` as it is needed. Full values options list is described in [Monitoring Values](#envoy-gateway-monitoring-chart-values) section.
 7. Run the installation of the Monitoring chart:
 
 ```sh
