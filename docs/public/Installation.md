@@ -667,9 +667,13 @@ Variables:
 * Routes and Upstreams also has the route filters `envoy_cluster`, `route_namespace`, `route` and `rule`. They are named so as not to clash with `cluster` and `namespace`.
 * Controller also has `Runner`.
 
-Each dashboard uid is `<release namespace>-envoy-gateway-proxy`, `-envoy-gateway-upstreams` or `-envoy-gateway-controller`, truncated to 40 characters. Installations in different namespaces can therefore share one Grafana without overwriting each other's dashboards.
+Each dashboard uid is `egw-proxy-<hash>`, `egw-upstreams-<hash>` or `egw-controller-<hash>`, where `<hash>` is the first 16 hex characters of the SHA-256 of the release namespace. The uids are at most 31 characters long for any namespace length, so installations in different namespaces can share one Grafana without overwriting each other's dashboards. For example, the namespace `gateway-system` gives `egw-proxy-6f67fb7193c8824c`.
 
-**Note**: Keep the release namespace shorter than 25 characters. With 25 or more characters, the truncation cuts the uids inside the common `envoy-gateway-` prefix, all three dashboards of the installation get the same uid, and they overwrite each other in Grafana. Two namespaces that share the same first 40 characters collide in the same way.
+To find the uids of an installation, compute the hash of its namespace:
+
+```bash
+printf '%s' gateway-system | sha256sum | cut -c1-16
+```
 
 ### Alerts
 

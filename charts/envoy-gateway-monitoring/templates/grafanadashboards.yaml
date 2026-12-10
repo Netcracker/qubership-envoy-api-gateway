@@ -1,16 +1,16 @@
 {{- if .Values.grafanaDashboards.enabled }}
-{{- range $file, $base := dict "proxy" "envoy-gateway-proxy" "upstreams" "envoy-gateway-upstreams" "controller" "envoy-gateway-controller" }}
+{{- range $file := list "proxy" "upstreams" "controller" }}
 ---
 apiVersion: integreatly.org/v1alpha1
 kind: GrafanaDashboard
 metadata:
-  name: {{ $base }}
+  name: envoy-gateway-{{ $file }}
   namespace: {{ $.Release.Namespace }}
   labels:
     {{- include "egm.metadataLabels" (dict "root" $ "extra" $.Values.grafanaDashboards.labels) | nindent 4 }}
 spec:
   {{- /* Plain replace, no tpl: legends contain Grafana {{label}} syntax */}}
   json: |
-    {{- $.Files.Get (printf "dashboards/%s.json" $file) | replace "__DASHBOARD_UID__" (include "egm.dashboardUid" (dict "root" $ "base" $base)) | nindent 4 }}
+    {{- $.Files.Get (printf "dashboards/%s.json" $file) | replace "__DASHBOARD_UID__" (include "egm.dashboardUid" (dict "root" $ "base" $file)) | nindent 4 }}
 {{- end }}
 {{- end }}

@@ -26,9 +26,10 @@ Namespace where Envoy Gateway runs; defaults to the release namespace
 {{- end }}
 
 {{/*
-Grafana dashboard uid: "<release namespace>-<base>", at most 40 characters.
-Usage: include "egm.dashboardUid" (dict "root" $ "base" "envoy-gateway-proxy")
+Grafana dashboard uid: "egw-<base>-<first 16 hex chars of sha256(release namespace)>".
+Grafana limits uids to 40 characters; with bases up to 10 characters the uid is at most 31.
+Usage: include "egm.dashboardUid" (dict "root" $ "base" "proxy")
 */}}
 {{- define "egm.dashboardUid" -}}
-{{- printf "%.40s" (printf "%s-%s" .root.Release.Namespace .base) }}
+{{- printf "egw-%s-%s" .base (sha256sum .root.Release.Namespace | trunc 16) }}
 {{- end }}
