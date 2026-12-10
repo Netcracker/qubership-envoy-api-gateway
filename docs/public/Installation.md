@@ -13,7 +13,7 @@ The installation prerequisites are listed below.
 
 ## Charts Structure
 
-The current Helm Chart consists of two separate charts. The first one is a community Envoy Gateway, that manages only Envoy Gateway controller. The second chart is a set of custom resources: `EnvoyProxies`, `GatewayClasses`, `Gateways`, and so on. The folder structure is as follows:
+The current Helm Chart consists of three separate charts. The first one is a community Envoy Gateway, that manages only Envoy Gateway controller. The second chart is a set of custom resources: `EnvoyProxies`, `GatewayClasses`, `Gateways`, and so on. The third chart delivers monitoring for Envoy Gateway: `PodMonitors`, `GrafanaDashboards` and a `PrometheusRule` (see [Monitoring](#monitoring)). The folder structure is as follows:
 
 ```shell
 charts/
@@ -25,12 +25,15 @@ charts/
 │   │       └── templates
 │   ├── resource-profiles
 │   └── templates
-└── envoy-gateway-cr
-    ├── resource-profiles
+├── envoy-gateway-cr
+│   ├── resource-profiles
+│   └── templates
+└── envoy-gateway-monitoring
+    ├── dashboards
     └── templates
 ```
 
-The `envoy-gateway` chart must be installed at first. Only after that it's possible to install the `envoy-gateway-cr` chart. Both charts should be installed in the same namespace.
+The `envoy-gateway` chart must be installed at first. Only after that it's possible to install the `envoy-gateway-cr` chart. The `envoy-gateway-monitoring` chart is installed last, once the monitoring-operator CRDs exist in the cluster; it can also be installed at any time later. All charts should be installed in the same namespace.
 
 ## Installation via Helm
 
@@ -54,6 +57,13 @@ helm install envoy-gateway . -n gateway-system
 
 ```sh
 helm install envoy-gateway-cr . -n gateway-system
+```
+
+6. Install monitoring. Check the [Monitoring Prerequisites](#monitoring-prerequisites), navigate in `envoy-gateway-monitoring` directory and change the configuration in `values.yaml` as it is needed. Full values options list is described in [Monitoring Values](#envoy-gateway-monitoring-chart-values) section.
+7. Run the installation of the Monitoring chart:
+
+```sh
+helm install envoy-gateway-monitoring . -n gateway-system
 ```
 
 ### `envoy-gateway` Chart Values
@@ -567,6 +577,136 @@ gatewayClasses:
   external:
     name: external-2
 ```
+
+### `envoy-gateway-monitoring` Chart Values
+
+The `envoy-gateway-monitoring` values are specified in the below table. The values are validated by `values.schema.json`, so for example a non-numeric threshold or a malformed duration makes `helm install` fail.
+
+| Key | Type | Default | Description |
+| ----- | ------ | --------- | ------------- |
+| SERVICE_NAME | string | `"envoy-gateway"` | Prefix of the resource names, also used in the `app.kubernetes.io/instance` label |
+| MANAGED_BY | string | `"saasDeployer"` | Value of the `app.kubernetes.io/managed-by` label |
+| APPLICATION_NAME | string | `"envoy-api-gateway"` | Value of the `app.kubernetes.io/part-of` label |
+| targetNamespace | string | `""` | Namespace where Envoy Gateway runs. Empty means the release namespace. Only pods in this namespace are scraped, and the alerts match only this namespace |
+| podMonitor.proxy.enabled | bool | `true` | Create the PodMonitor for the Envoy proxies |
+| podMonitor.proxy.interval | string | `"30s"` | Proxy scrape interval |
+| podMonitor.proxy.scrapeTimeout | string | `"10s"` | Proxy scrape timeout |
+| podMonitor.proxy.metricRelabelings | list | `[]` | `metricRelabelings` of the proxy endpoint, for example to drop high-cardinality series |
+| podMonitor.controller.enabled | bool | `true` | Create the PodMonitor for the Envoy Gateway controller |
+| podMonitor.controller.interval | string | `"30s"` | Controller scrape interval |
+| podMonitor.controller.scrapeTimeout | string | `"10s"` | Controller scrape timeout |
+| podMonitor.labels | object | `{}` | Additional labels for both PodMonitors, for example to match the Prometheus `podMonitorSelector` |
+| grafanaDashboards.enabled | bool | `true` | Create the three GrafanaDashboard resources |
+| grafanaDashboards.labels | object | `{}` | Additional labels for the GrafanaDashboards, for example to match the Grafana `dashboardLabelSelector` |
+| prometheusRule.enabled | bool | `true` | Create the PrometheusRule |
+| prometheusRule.labels | object | `{}` | Additional labels for the PrometheusRule, for example to match the Prometheus `ruleSelector` |
+| prometheusRule.alerts.http4xx.enabled | bool | `true` | Render `EnvoyGatewayHighHttp4xxErrorRate` |
+| prometheusRule.alerts.http4xx.threshold | number | `5` | Share of upstream 4xx responses per route, percent |
+| prometheusRule.alerts.http4xx.for | string | `"1m"` | Alert `for` duration |
+| prometheusRule.alerts.http4xx.severity | string | `"high"` | Alert `severity` label |
+| prometheusRule.alerts.http5xx.enabled | bool | `true` | Render `EnvoyGatewayHighHttp5xxErrorRate` |
+| prometheusRule.alerts.http5xx.threshold | number | `5` | Share of upstream 5xx responses per route, percent |
+| prometheusRule.alerts.http5xx.for | string | `"1m"` | Alert `for` duration |
+| prometheusRule.alerts.http5xx.severity | string | `"high"` | Alert `severity` label |
+| prometheusRule.alerts.latency.enabled | bool | `true` | Render `EnvoyGatewayLatencyHigh` |
+| prometheusRule.alerts.latency.threshold | number | `3000` | p99 upstream request time per route, milliseconds |
+| prometheusRule.alerts.latency.for | string | `"2m"` | Alert `for` duration |
+| prometheusRule.alerts.latency.severity | string | `"warning"` | Alert `severity` label |
+| prometheusRule.alerts.controllerDown.enabled | bool | `true` | Render `EnvoyGatewayControllerDown` |
+| prometheusRule.alerts.controllerDown.for | string | `"5m"` | Alert `for` duration |
+| prometheusRule.alerts.controllerDown.severity | string | `"high"` | Alert `severity` label |
+| prometheusRule.alerts.xdsFailures.enabled | bool | `true` | Render `EnvoyGatewayXdsSnapshotUpdateFailures` |
+| prometheusRule.alerts.xdsFailures.for | string | `"5m"` | Alert `for` duration |
+| prometheusRule.alerts.xdsFailures.severity | string | `"warning"` | Alert `severity` label |
+
+## Monitoring
+
+The `envoy-gateway-monitoring` chart delivers scrape configuration, Grafana dashboards and alert rules for Envoy Gateway as monitoring-operator custom resources. It creates only `PodMonitor` and `PrometheusRule` (`monitoring.coreos.com/v1`) and `GrafanaDashboard` (`integreatly.org/v1alpha1`) objects, no Prometheus, Grafana or other workloads.
+
+### Monitoring Prerequisites
+
+* `envoy-gateway` and `envoy-gateway-cr` are installed.
+* The monitoring-operator CRDs exist in the cluster:
+
+```sh
+kubectl get crd podmonitors.monitoring.coreos.com prometheusrules.monitoring.coreos.com grafanadashboards.integreatly.org
+```
+
+The chart has no CRD detection: if a CRD is missing, install fails with an error that names the missing kind, and nothing is skipped silently. Envoy Gateway is usually installed before monitoring-operator, so install this chart once monitoring is available.
+
+### Metrics Scraping
+
+Two PodMonitors are created:
+
+* The proxy PodMonitor selects the Envoy proxy pods of every Gateway on our GatewayClasses (`default-internal-gateway`, `default-external-gateway` and any additional Gateway), by the labels `app.kubernetes.io/name: envoy`, `app.kubernetes.io/component: proxy` and `app.kubernetes.io/managed-by: envoy-gateway`. It scrapes port `metrics` at `/stats/prometheus` every 30s. New Gateways are picked up without any chart change.
+* The controller PodMonitor selects the Envoy Gateway controller pod by `control-plane: envoy-gateway` and scrapes port `metrics` at `/metrics` every 30s. It sets the fixed label `job="envoy-gateway-controller"`.
+
+Every proxy series gets two extra labels:
+
+* `gateway` — the name of the Gateway that owns the proxy pod (pod label `gateway.envoyproxy.io/owning-gateway-name`), for example `default-external-gateway`.
+* `node` — the node where the proxy pod runs.
+
+Both PodMonitors only select pods in `targetNamespace` (the release namespace by default) via `namespaceSelector.matchNames`. Istio sidecars and other Envoy-based components in other namespaces are never scraped, and the dashboards and alerts ignore their series because they have no `gateway` label.
+
+### Dashboards
+
+Three dashboards are delivered, tagged `k8s` and `envoy-gateway`:
+
+| Title | Content |
+| ----- | ------- |
+| Envoy Gateway / Proxy | Server liveness, memory, downstream and upstream requests, latency, bytes, HTTP status classes, cluster membership, certificate expiry |
+| Envoy Gateway / Routes and Upstreams | Per-route (Envoy cluster) requests, latency, status classes, endpoint health, outlier detection, proxy memory against the container limit |
+| Envoy Gateway / Controller | Envoy Gateway controller internals: watchable queues, status updates, xDS snapshots, resource apply and delete, Wasm cache |
+
+Variables:
+
+* `datasource` — Prometheus datasource, default `Platform Monitoring Promxy`.
+* `cluster` — Kubernetes cluster.
+* `namespace` — Envoy Gateway namespace.
+* `gateway` (Proxy and Routes and Upstreams only) — one Gateway at a time; there is no "All" option, so the panels always show a single data plane.
+* Routes and Upstreams also has the route filters `envoy_cluster`, `route_namespace`, `route` and `rule`. They are named so as not to clash with `cluster` and `namespace`.
+* Controller also has `Runner`.
+
+Each dashboard uid is `egw-proxy-<hash>`, `egw-upstreams-<hash>` or `egw-controller-<hash>`, where `<hash>` is the first 16 hex characters of the SHA-256 of the release namespace. The uids are at most 31 characters long for any namespace length, so installations in different namespaces can share one Grafana without overwriting each other's dashboards. For example, the namespace `gateway-system` gives `egw-proxy-6f67fb7193c8824c`.
+
+To find the uids of an installation, compute the hash of its namespace:
+
+```bash
+printf '%s' gateway-system | sha256sum | cut -c1-16
+```
+
+### Alerts
+
+One PrometheusRule with the group `envoy-gateway.rules` is created. The data-plane alerts are evaluated per route and group by `gateway`, `envoy_cluster_name` (for example `httproute/<namespace>/<name>/rule/<n>`) and `node`. They only consider route clusters of our proxies in `targetNamespace`.
+
+| Alert | Condition | Default threshold | Default `for` | Default severity |
+| ----- | --------- | ----------------- | ------------- | ---------------- |
+| EnvoyGatewayHighHttp4xxErrorRate | Share of upstream 4xx responses of a route over 2m | 5 % | 1m | high |
+| EnvoyGatewayHighHttp5xxErrorRate | Share of upstream 5xx responses of a route over 2m | 5 % | 1m | high |
+| EnvoyGatewayLatencyHigh | p99 upstream request time of a route over 2m | 3000 ms | 2m | warning |
+| EnvoyGatewayControllerDown | No Envoy Gateway controller target is up, or no target exists | — | 5m | high |
+| EnvoyGatewayXdsSnapshotUpdateFailures | The controller reports failed xDS snapshot updates in the last 5m | > 0 | 5m | warning |
+
+Each alert can be disabled and tuned via `prometheusRule.alerts.*` (see [Monitoring Values](#envoy-gateway-monitoring-chart-values)).
+
+Caveats:
+
+* The error-rate alerts use cluster (upstream) statistics, `envoy_cluster_upstream_rq_xx`. Replies that Envoy generates itself never reach a cluster and are not counted, for example the 404 for a request that matches no route. Only the downstream statistics `envoy_http_downstream_rq_xx` count them; they are shown in the Proxy dashboard.
+* On low-traffic routes a single error can exceed the percentage threshold.
+* For multi-replica or DaemonSet gateways, a route that fails on every node raises one alert per node.
+* `EnvoyGatewayControllerDown` also fires when the controller target is absent. If Envoy Gateway is uninstalled while this chart stays installed, the alert fires; this is expected, and the monitoring chart must be uninstalled too.
+
+### Compatibility Contract
+
+The `envoy-gateway-monitoring` chart is tested against the `envoy-gateway` chart with the same version number. There is no enforced version check. The chart relies on the following upstream Envoy Gateway behaviour:
+
+* Proxy pod labels `app.kubernetes.io/name: envoy`, `app.kubernetes.io/component: proxy`, `app.kubernetes.io/managed-by: envoy-gateway`.
+* Owning gateway pod label `gateway.envoyproxy.io/owning-gateway-name` (not set when `mergeGateways` is used).
+* Controller pod label `control-plane: envoy-gateway`.
+* Metrics port `metrics` (19001) and the paths `/stats/prometheus` (proxy) and `/metrics` (controller).
+* Envoy Gateway runs in `targetNamespace`.
+
+Control-plane metric names and labels may change between Envoy Gateway versions. After an upgrade this shows up as "No data" panels in the Controller dashboard, and `EnvoyGatewayXdsSnapshotUpdateFailures` silently stops matching. Re-check the controller `/metrics` when bumping Envoy Gateway.
 
 ## AWS Application Load Balancer (ALB) Integration
 

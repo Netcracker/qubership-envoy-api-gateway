@@ -1,0 +1,83 @@
+{{- if .Values.prometheusRule.enabled }}
+{{- $ns := include "egm.targetNamespace" . }}
+{{- $alerts := .Values.prometheusRule.alerts }}
+{{- $sel := printf "namespace=\"%s\", gateway!=\"\", envoy_cluster_name=~\".+route/.+\"" $ns }}
+{{- $by := "gateway, envoy_cluster_name, node" }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Values.SERVICE_NAME }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "egm.metadataLabels" (dict "root" $ "extra" .Values.prometheusRule.labels) | nindent 4 }}
+spec:
+  groups:
+    - name: envoy-gateway.rules
+      rules:
+        {{- range $class := list "4" "5" }}
+        {{- $alert := index $alerts (printf "http%sxx" $class) }}
+        {{- if $alert.enabled }}
+        - alert: EnvoyGatewayHighHttp{{ $class }}xxErrorRate
+          expr: >-
+            100 * sum by ({{ $by }}) (rate(envoy_cluster_upstream_rq_xx{ {{- $sel }}, envoy_response_code_class="{{ $class }}"}[2m]))
+            / sum by ({{ $by }}) (rate(envoy_cluster_upstream_rq_total{ {{- $sel }}}[2m]))
+            > {{ $alert.threshold }}
+          for: {{ $alert.for }}
+          labels:
+            severity: {{ $alert.severity }}
+          annotations:
+            summary: High HTTP {{ $class }}xx error rate on Envoy Gateway route
+            description: >-
+              {{`{{ $value | humanize }}`}}% of upstream responses for route {{`{{ $labels.envoy_cluster_name }}`}}
+              on gateway {{`{{ $labels.gateway }}`}} (node {{`{{ $labels.node }}`}}) are {{ $class }}xx,
+              above the {{ $alert.threshold }}% threshold.
+        {{- end }}
+        {{- end }}
+        {{- with $alerts.latency }}
+        {{- if .enabled }}
+        - alert: EnvoyGatewayLatencyHigh
+          expr: >-
+            histogram_quantile(0.99, sum by (le, {{ $by }}) (rate(envoy_cluster_upstream_rq_time_bucket{ {{- $sel }}}[2m])))
+            > {{ .threshold }}
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+          annotations:
+            summary: High p99 latency on Envoy Gateway route
+            description: >-
+              p99 upstream request time for route {{`{{ $labels.envoy_cluster_name }}`}}
+              on gateway {{`{{ $labels.gateway }}`}} (node {{`{{ $labels.node }}`}}) is {{`{{ $value | humanize }}`}} ms,
+              above the {{ .threshold }} ms threshold.
+        {{- end }}
+        {{- end }}
+        {{- with $alerts.controllerDown }}
+        {{- if .enabled }}
+        - alert: EnvoyGatewayControllerDown
+          expr: absent(up{job="envoy-gateway-controller", namespace="{{ $ns }}"} == 1)
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+          annotations:
+            summary: Envoy Gateway controller is down
+            description: >-
+              No Envoy Gateway controller target in namespace {{ $ns }} is up.
+              Gateway configuration changes are not applied to the Envoy proxies.
+        {{- end }}
+        {{- end }}
+        {{- with $alerts.xdsFailures }}
+        {{- if .enabled }}
+        - alert: EnvoyGatewayXdsSnapshotUpdateFailures
+          expr: >-
+            sum by (namespace) (increase(xds_snapshot_update_total{job="envoy-gateway-controller", namespace="{{ $ns }}", status="failure"}[5m]))
+            > 0
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+          annotations:
+            summary: Envoy Gateway fails to update xDS snapshots
+            description: >-
+              The Envoy Gateway controller in namespace {{ $ns }} reported {{`{{ $value | humanize }}`}}
+              failed xDS snapshot updates in the last 5 minutes. Envoy proxies may run stale configuration.
+        {{- end }}
+        {{- end }}
+{{- end }}
