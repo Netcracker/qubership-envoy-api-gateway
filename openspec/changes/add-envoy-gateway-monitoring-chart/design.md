@@ -98,9 +98,11 @@ The selector is `control-plane: envoy-gateway` in `targetNamespace`, with `port:
 Each `dashboards/*.json` carries the final title and tags (`k8s`, `envoy-gateway`). It has the literal placeholder `"uid": "__DASHBOARD_UID__"`. The template does:
 
 ```
-{{- $uid := printf "%.40s" (printf "%s-%s" .Release.Namespace "envoy-gateway-proxy") }}
+{{- $uid := printf "egw-%s-%s" "proxy" (sha256sum .Release.Namespace | trunc 16) }}
 json: {{ .Files.Get "dashboards/proxy.json" | replace "__DASHBOARD_UID__" $uid | toJson }}   # or a block scalar
 ```
+
+The short bases are `proxy`, `upstreams` and `controller`. The distinct base keeps the three uids of one install apart, and the namespace hash keeps installs apart. The uid is at most 31 characters for any namespace, so it never hits Grafana's 40-character limit. Alternative considered: `printf "%.40s"` of `<namespace>-envoy-gateway-<base>`. Rejected: from 25 namespace characters on, the truncation cuts into the shared `envoy-gateway-` prefix and the three dashboards get the same uid.
 
 The GrafanaDashboard objects are `integreatly.org/v1alpha1` with `spec.json` and the common labels. A plain string replacement is used rather than `fromJson`/`set`/`toJson`, because the round-trip reorders keys and turns integers into floats, which makes the rendered output hard to diff. `tpl` is never applied: legends contain `{{pod}}`-style Grafana syntax.
 
@@ -163,8 +165,7 @@ The xDS metric's `status` label values must be confirmed against Envoy Gateway v
 - [`node` in alert grouping multiplies alerts for multi-replica or DaemonSet gateways] → One route that fails on every node raises one alert per node. This is accepted to match the Ingress-NGINX alert behaviour that operators know.
 - [Error-rate alerts on low-traffic routes] → A single 5xx on a route with very few requests can exceed 5%. This is accepted to match the Ingress alerts. Thresholds are configurable.
 - [Upstream statistics miss Envoy-generated replies] → For example, the 404 for an unmatched route never reaches a cluster. Documented. Downstream panels in the Proxy dashboard still show them.
-- [Several installs in one Grafana with long namespace names] → Uids truncated to 40 characters could collide if two namespaces share a 40-character prefix. Accepted as unlikely.
-- [Release namespace of 25 or more characters] → The truncation cuts inside the common `envoy-gateway-` prefix, so the three dashboards of one install get the same uid and overwrite each other. Accepted; the documentation asks for a namespace shorter than 25 characters.
+- [The uid does not show the namespace] → Operators cannot read the namespace from a dashboard URL. Accepted. The docs show how to compute the hash (`printf '%s' <namespace> | sha256sum | cut -c1-16`), and the GrafanaDashboard object's namespace identifies the install.
 
 ## Migration Plan
 

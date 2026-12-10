@@ -14,15 +14,15 @@ The chart SHALL deliver exactly three GrafanaDashboard resources, one per JSON f
 - **THEN** three GrafanaDashboard objects are rendered with the three titles above
 
 ### Requirement: Namespace-scoped dashboard uids
-Each dashboard uid SHALL be `<release namespace>-<uid base>`, truncated to 40 characters. The uid bases are `envoy-gateway-proxy`, `envoy-gateway-upstreams` and `envoy-gateway-controller`.
+Each dashboard uid SHALL be `egw-<short base>-<hash>`, where `<hash>` is the first 16 hex characters of the SHA-256 of the release namespace. The short bases are `proxy`, `upstreams` and `controller`. The uid SHALL NOT exceed Grafana's 40-character limit for any namespace length, and SHALL NOT be truncated.
 
 #### Scenario: Two installs share one Grafana
 - **WHEN** the chart is installed in namespaces `gateway-system` and `gateway-b`
-- **THEN** the proxy dashboards have uids `gateway-system-envoy-gateway-proxy` and `gateway-b-envoy-gateway-proxy` and do not overwrite each other
+- **THEN** the proxy dashboards have uids `egw-proxy-6f67fb7193c8824c` and `egw-proxy-6b50aa717d052896` and do not overwrite each other
 
 #### Scenario: Long namespace
-- **WHEN** the release namespace makes the uid longer than 40 characters
-- **THEN** the uid is the first 40 characters of `<namespace>-<uid base>`
+- **WHEN** the release namespace is `envoy-gateway-system-production` (31 characters)
+- **THEN** the three uids are `egw-proxy-cd36dceb633249a6`, `egw-upstreams-cd36dceb633249a6` and `egw-controller-cd36dceb633249a6`, all distinct and at most 40 characters
 
 ### Requirement: Dashboard tags
 Each dashboard SHALL be tagged `k8s` and `envoy-gateway`.
