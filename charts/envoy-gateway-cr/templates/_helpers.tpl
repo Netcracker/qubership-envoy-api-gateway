@@ -48,6 +48,20 @@ name: {{ .Values.SERVICE_NAME }}
 {{- end }}
 
 {{/*
+Labels for Envoy Gateway proxy resources (like deployments, services)
+*/}}
+{{- define "eg.proxyLabels" -}}
+helm.sh/chart: {{ include "eg.chart" . }}
+{{- if .Chart.AppVersion }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+{{- end }}
+app.kubernetes.io/technology: go
+app.kubernetes.io/part-of: {{ .Values.APPLICATION_NAME }}
+name: {{ .Values.SERVICE_NAME }}
+app.kubernetes.io/instance: {{ cat (coalesce "envoy-gateway" .Values.SERVICE_NAME) "-" .Release.NAMESPACE | nospace | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{/*
 Selector labels
 */}}
 {{- define "eg.selectorLabels" -}}
