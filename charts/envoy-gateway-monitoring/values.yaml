@@ -1,0 +1,67 @@
+SERVICE_NAME: envoy-gateway
+MANAGED_BY: saasDeployer
+APPLICATION_NAME: envoy-api-gateway
+
+# Namespace where Envoy Gateway (controller and proxies) runs.
+# Empty means the release namespace. Only pods in this namespace are scraped,
+# so Istio and other Envoy deployments are never picked up.
+targetNamespace: ""
+
+podMonitor:
+  # Envoy proxies of every Gateway on our GatewayClasses
+  proxy:
+    enabled: true
+    interval: 30s
+    scrapeTimeout: 10s
+    # PodMonitor `metricRelabelings` for cardinality control, e.g.:
+    # metricRelabelings:
+    #   - sourceLabels: [ __name__ ]
+    #     regex: envoy_listener_.*
+    #     action: drop
+    metricRelabelings: []
+  # Envoy Gateway controller
+  controller:
+    enabled: true
+    interval: 30s
+    scrapeTimeout: 10s
+  # Additional labels for both PodMonitors, e.g. to match the Prometheus `podMonitorSelector`
+  labels: {}
+
+grafanaDashboards:
+  enabled: true
+  # Additional labels for the GrafanaDashboard objects, e.g. to match the Grafana `dashboardLabelSelector`
+  labels: {}
+
+prometheusRule:
+  enabled: true
+  # Additional labels for the PrometheusRule, e.g. to match the Prometheus `ruleSelector`
+  labels: {}
+  alerts:
+    # Per-route share of upstream 4xx responses, percent
+    http4xx:
+      enabled: true
+      threshold: 5
+      for: 1m
+      severity: high
+    # Per-route share of upstream 5xx responses, percent
+    http5xx:
+      enabled: true
+      threshold: 5
+      for: 1m
+      severity: high
+    # Per-route p99 upstream request time, milliseconds
+    latency:
+      enabled: true
+      threshold: 3000
+      for: 2m
+      severity: warning
+    # No Envoy Gateway controller target is up
+    controllerDown:
+      enabled: true
+      for: 5m
+      severity: high
+    # Envoy Gateway controller reports failed xDS snapshot updates
+    xdsFailures:
+      enabled: true
+      for: 5m
+      severity: warning

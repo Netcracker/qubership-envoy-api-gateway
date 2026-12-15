@@ -11,3 +11,8 @@ charts:
     values_file: charts/envoy-gateway-cr/values.yaml
     image:
       - ghcr.io/netcracker/qubership-envoy-api-gateway-transfer:${release}
+  - name: qubership-envoy-gateway-monitoring
+    chart_file: charts/envoy-gateway-monitoring/Chart.yaml
+    values_file: charts/envoy-gateway-monitoring/values.yaml
+    image:
+      - ghcr.io/netcracker/qubership-envoy-api-gateway-transfer:${release}
