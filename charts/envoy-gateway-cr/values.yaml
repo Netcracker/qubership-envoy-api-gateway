@@ -43,6 +43,8 @@ gatewayClasses:
         seccompProfile:
           type: RuntimeDefault
       tmpSizeLimit: 100Mi
+      # PriorityClass name for Envoy proxy pods. Empty means the cluster default priority is used
+      priorityClassName: ""
     envoyService:
       type: ClusterIP
       # The name of the Service in common case if not needed and makes configuration limited. Empty Service name allows to create custom Gateways without additional steps
@@ -83,6 +85,8 @@ gatewayClasses:
       tolerations: []
       # NodeSelector configuration
       nodeSelector: {}
+      # PriorityClass name for Envoy proxy pods. Empty means the cluster default priority is used
+      priorityClassName: ""
     envoyService:
       # The Kubernetes Service type. Applicable options are: LoadBalancer, ClusterIP, NodePort
       # Set ClusterIP to be able to create Application Load Balancer (ALB) on AWS
