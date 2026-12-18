@@ -21,9 +21,11 @@ spec:
       interval: {{ .Values.podMonitor.proxy.interval }}
       scrapeTimeout: {{ .Values.podMonitor.proxy.scrapeTimeout }}
       relabelings:
-        - sourceLabels: [ __meta_kubernetes_pod_label_gateway_envoyproxy_io_owning_gateway_name ]
+        - action: replace
+          sourceLabels: [ __meta_kubernetes_pod_label_gateway_envoyproxy_io_owning_gateway_name ]
           targetLabel: gateway
-        - sourceLabels: [ __meta_kubernetes_pod_node_name ]
+        - action: replace
+          sourceLabels: [ __meta_kubernetes_pod_node_name ]
           targetLabel: node
       {{- with .Values.podMonitor.proxy.metricRelabelings }}
       metricRelabelings:
