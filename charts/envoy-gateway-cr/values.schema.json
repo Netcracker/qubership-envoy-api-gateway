@@ -379,7 +379,24 @@
                         },
                         "ctpSpec": {
                             "type": "object",
-                            "description": "Extra fields merged into the ClientTrafficPolicy spec; same keys override proxyProtocol/underscoresAction defaults"
+                            "description": "Extra fields merged into the ClientTrafficPolicy spec; same keys override proxyProtocol/underscoresAction defaults",
+                            "properties": {
+                                "path": {
+                                    "type": "object",
+                                    "description": "Request path handling; defaults keep encoded and adjacent slashes unchanged like Ingress-NGINX",
+                                    "properties": {
+                                        "escapedSlashesAction": {
+                                            "type": "string",
+                                            "description": "Action taken when the path contains encoded slashes or backslashes (%2F, %5C)",
+                                            "enum": ["KeepUnchanged", "RejectRequest", "UnescapeAndForward", "UnescapeAndRedirect"]
+                                        },
+                                        "disableMergeSlashes": {
+                                            "type": "boolean",
+                                            "description": "Disable merging of adjacent slashes in the request path"
+                                        }
+                                    }
+                                }
+                            }
                         },
                         "httpPort": {
                             "type": "integer",

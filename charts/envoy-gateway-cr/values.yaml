@@ -144,7 +144,14 @@ defaultGateways:
     ctpName: enable-proxy-protocol
     # ClientTrafficPolicy `spec` section.
     # Merged with `proxyProtocol` / `underscoresAction` above: same keys in ctpSpec win on conflict.
-    ctpSpec: {}
+    ctpSpec:
+      path:
+        # The action to take when the path contains encoded slashes or backslashes (`%2F`, `%2f`, `%5C`, `%5c`)
+        # It could be KeepUnchanged, RejectRequest, UnescapeAndForward, UnescapeAndRedirect (Envoy Gateway default)
+        # KeepUnchanged passes the path to the backend as is, like Ingress-NGINX does
+        escapedSlashesAction: KeepUnchanged
+        # Do not merge adjacent slashes in the path (e.g. `/a//b` stays `/a//b`), like Ingress-NGINX does
+        disableMergeSlashes: true
     httpPort: 80
     httpsPort: ""
     secret:
