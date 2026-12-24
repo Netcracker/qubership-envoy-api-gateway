@@ -576,11 +576,19 @@ The same parameters must be consistent with the converter's configuration when t
 
 ### Description
 
-Requests containing `%2F` behave differently than under Ingress-NGINX — Envoy Gateway decodes encoded slashes automatically and merges adjacent slashes.
+Requests containing `%2F` behave differently than under Ingress-NGINX — Envoy Gateway decodes encoded slashes and redirects the client to the decoded path (`307`), and merges adjacent slashes (`/a//b` becomes `/a/b`).
+
+The default external `ClientTrafficPolicy` keeps both as is, like Ingress-NGINX. The issue appears on Gateways without this policy (for example, the internal Gateway or custom Gateways, or old Envoy Gateway chart versions) or when the defaults are overridden.
 
 ### How to Solve
 
-The following configuration in the `envoy-api-gateway-cr` application makes Envoy Gateway behave like Ingress-NGINX:
+Check the `path` section of the `ClientTrafficPolicy` attached to the Gateway:
+
+```bash
+kubectl -n gateway-system get clienttrafficpolicies.gateway.envoyproxy.io -o yaml | grep -A3 'path:'
+```
+
+The following configuration in the `envoy-api-gateway-cr` application makes the default external Gateway behave like Ingress-NGINX (these are the chart defaults):
 
 ```yaml
 defaultGateways:
@@ -589,6 +597,15 @@ defaultGateways:
       path:
         escapedSlashesAction: KeepUnchanged
         disableMergeSlashes: true
+```
+
+For other Gateways, attach a `ClientTrafficPolicy` with the same `spec.path` options:
+
+```yaml
+spec:
+  path:
+    escapedSlashesAction: KeepUnchanged
+    disableMergeSlashes: true
 ```
 
 ## 17. AWS ALB does not reach Envoy Gateway

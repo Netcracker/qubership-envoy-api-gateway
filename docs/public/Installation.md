@@ -271,7 +271,10 @@ defaultGateways:
     proxyProtocol: true
     underscoresAction: RejectRequest
     ctpName: enable-proxy-protocol
-    ctpSpec: {}
+    ctpSpec:
+      path:
+        escapedSlashesAction: KeepUnchanged
+        disableMergeSlashes: true
     httpPort: 80
     httpsPort: ""
     secret:
@@ -369,6 +372,9 @@ defaultGateways:
     underscoresAction: RejectRequest
     ctpName: enable-proxy-protocol
     ctpSpec:
+      path:
+        escapedSlashesAction: KeepUnchanged
+        disableMergeSlashes: true
       timeout:
         http:
           idleTimeout: 1h
@@ -379,7 +385,9 @@ defaultGateways:
 * `proxyProtocol` enables and disables the ProxyProtocol. It affects all of the HTTP, TLS, and TCP routes that are attached to the Gateway
 * `underscoresAction` defines the actions under the HTTP Headers with underscores
 * `ctpName` sets the name of resource
-* `ctpSpec` set all of the `ClientTrafficPolicy` [spec](https://gateway.envoyproxy.io/docs/api/extension_types/#clienttrafficpolicyspec). It overrides the `proxyProtocol` and `underscoresAction` options if they are set in both parts. By default, `ctpSpec` is empty.
+* `ctpSpec` set all of the `ClientTrafficPolicy` [spec](https://gateway.envoyproxy.io/docs/api/extension_types/#clienttrafficpolicyspec). It overrides the `proxyProtocol` and `underscoresAction` options if they are set in both parts. Custom `ctpSpec` values are merged with the chart defaults, so setting e.g. `timeout` keeps the default `path` section. By default, `ctpSpec` contains only the `path` section, which makes Envoy Gateway handle request paths like Ingress-NGINX:
+  * `path.escapedSlashesAction: KeepUnchanged` passes encoded slashes and backslashes (`%2F`, `%2f`, `%5C`, `%5c`) to the backend as is. Other options are `RejectRequest`, `UnescapeAndForward`, and `UnescapeAndRedirect` (the Envoy Gateway default, which decodes `%2F` and redirects the client to the decoded path)
+  * `path.disableMergeSlashes: true` keeps adjacent slashes, so `/a//b` reaches the backend unchanged. Set it to `false` to let Envoy merge them into `/a/b`
 
 **Note**: Only one ClientTrafficPolicy could be attached to particular Gateway, so if the you are going to use some custom ClientTrafficPolicy the default one must be deleted
 
